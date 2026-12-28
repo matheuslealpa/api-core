@@ -33,10 +33,14 @@ Requirements: **Java 25** and **Spring Boot 4.1**.
 Available on [Maven Central](https://central.sonatype.com/artifact/io.github.matheuslealpa/api-core):
 
 ```xml
+<properties>
+    <api.core.version>1.0.1</api.core.version>
+</properties>
+
 <dependency>
     <groupId>io.github.matheuslealpa</groupId>
     <artifactId>api-core</artifactId>
-    <version>1.0.0</version>
+    <version>${api.core.version}</version>
 </dependency>
 ```
 
