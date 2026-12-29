@@ -35,13 +35,13 @@ Available on [Maven Central](https://central.sonatype.com/artifact/io.github.mat
 
 ```xml
 <properties>
-    <api.core.version>1.1.0</api.core.version>
+    <api-core.version>1.1.0</api-core.version>
 </properties>
 
 <dependency>
     <groupId>io.github.matheuslealpa</groupId>
     <artifactId>api-core</artifactId>
-    <version>${api.core.version}</version>
+    <version>${api-core.version}</version>
 </dependency>
 ```
 
