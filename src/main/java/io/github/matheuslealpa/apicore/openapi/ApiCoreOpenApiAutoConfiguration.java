@@ -3,6 +3,9 @@ package io.github.matheuslealpa.apicore.openapi;
 import io.github.matheuslealpa.apicore.config.ApiCoreProperties;
 import io.github.matheuslealpa.apicore.rsql.ApiCoreRsqlAutoConfiguration;
 import io.github.matheuslealpa.apicore.rsql.RsqlFilterArgumentResolver;
+import io.github.matheuslealpa.apicore.summary.ApiCoreSummaryAutoConfiguration;
+import io.github.matheuslealpa.apicore.summary.SummaryRequest;
+import io.github.matheuslealpa.apicore.summary.SummaryRequestArgumentResolver;
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
@@ -24,10 +27,10 @@ import org.springframework.data.jpa.domain.Specification;
 
 /**
  * OpenAPI integration, active when springdoc is on the classpath: {@code Pageable} as {@code page}/{@code size}/{@code sort},
- * the RSQL {@code filter} parameter with its whitelist, and the JWT bearer security scheme.
+ * the RSQL {@code filter} parameter with its whitelist, the summary fields, and the JWT bearer security scheme.
  * Turn off with {@code api-core.openapi.enabled=false}.
  */
-@AutoConfiguration(after = ApiCoreRsqlAutoConfiguration.class)
+@AutoConfiguration(after = {ApiCoreRsqlAutoConfiguration.class, ApiCoreSummaryAutoConfiguration.class})
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 @ConditionalOnClass(OperationCustomizer.class)
 @ConditionalOnBooleanProperty(name = "api-core.openapi.enabled", matchIfMissing = true)
@@ -59,6 +62,22 @@ public class ApiCoreOpenApiAutoConfiguration {
         @ConditionalOnMissingBean
         RsqlOperationCustomizer rsqlOperationCustomizer(RsqlFilterArgumentResolver resolver) {
             return new RsqlOperationCustomizer(resolver);
+        }
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnBean(SummaryRequestArgumentResolver.class)
+    static class SummaryConfiguration {
+
+        static {
+            // Documented as the query parameters it is read from.
+            SpringDocUtils.getConfig().addRequestWrapperToIgnore(SummaryRequest.class);
+        }
+
+        @Bean
+        @ConditionalOnMissingBean
+        SummaryOperationCustomizer summaryOperationCustomizer(SummaryRequestArgumentResolver resolver) {
+            return new SummaryOperationCustomizer(resolver);
         }
     }
 

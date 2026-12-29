@@ -2,8 +2,10 @@ package io.github.matheuslealpa.apicore.web;
 
 import io.github.matheuslealpa.apicore.exception.PreconditionFailedException;
 import io.github.matheuslealpa.apicore.jpa.PageResponse;
+import io.github.matheuslealpa.apicore.jpa.SummaryResponse;
 import io.github.matheuslealpa.apicore.rsql.RsqlFilter;
 import io.github.matheuslealpa.apicore.service.CrudService;
+import io.github.matheuslealpa.apicore.summary.SummaryRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 
@@ -36,7 +38,7 @@ import org.springframework.web.server.ResponseStatusException;
  * Base REST controller exposing CRUD endpoints on top of a {@link CrudService}:
  * {@code GET /}, {@code GET /{id}}, {@code POST /}, {@code PUT /{id}} and {@code DELETE /{id}}.
  * The list endpoint accepts RSQL filters; declare {@code @RsqlFilter(allow = ...)} on the subclass
- * to restrict the filterable and sortable properties.
+ * to restrict the filterable and sortable properties. Declare {@code @Summary} to also expose {@code GET /summary}.
  *
  * <p>Versioned entities ({@code AuditableEntity}) are returned with an {@code ETag} holding their version.
  * {@code PUT} and {@code PATCH} accept it back in {@code If-Match} and answer 412 if the entity changed in the
@@ -74,6 +76,15 @@ public abstract class CrudController<T, ID, REQ, RES> {
     @GetMapping
     public PageResponse<RES> list(@RsqlFilter Specification<T> filter, Pageable pageable) {
         return PageResponse.of(service.findAll(filter, pageable), this::toResponse);
+    }
+
+    /**
+     * Counts, sums and averages over the filtered listing, at {@code GET /summary}. Not mapped here on purpose: only
+     * subclasses annotated with {@code @Summary} get the endpoint, with the fields listed there. Overrides (e.g. to add
+     * {@code @PreAuthorize}) need no mapping either.
+     */
+    public SummaryResponse summary(@RsqlFilter Specification<T> filter, SummaryRequest request) {
+        return service.summarize(filter, request);
     }
 
     @GetMapping("/{id}")

@@ -4,11 +4,17 @@ import io.github.matheuslealpa.apicore.exception.PreconditionFailedException;
 import io.github.matheuslealpa.apicore.exception.ResourceNotFoundException;
 import io.github.matheuslealpa.apicore.jpa.AuditableEntity;
 import io.github.matheuslealpa.apicore.jpa.BaseRepository;
+import io.github.matheuslealpa.apicore.jpa.SummaryResponse;
+import io.github.matheuslealpa.apicore.summary.SummaryExecutor;
+import io.github.matheuslealpa.apicore.summary.SummaryRequest;
 import org.jspecify.annotations.Nullable;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.ResolvableType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.ClassUtils;
 
 import java.util.function.Consumer;
 
@@ -34,8 +40,16 @@ public abstract class CrudService<T, ID, R extends BaseRepository<T, ID>> {
 
     protected final R repository;
 
+    private @Nullable SummaryExecutor summaryExecutor;
+
     protected CrudService(R repository) {
         this.repository = repository;
+    }
+
+    // A setter, so the constructors of existing services do not change.
+    @Autowired(required = false)
+    public void setSummaryExecutor(SummaryExecutor summaryExecutor) {
+        this.summaryExecutor = summaryExecutor;
     }
 
     public Page<T> findAll(Pageable pageable) {
@@ -47,6 +61,25 @@ public abstract class CrudService<T, ID, R extends BaseRepository<T, ID>> {
      */
     public Page<T> findAll(Specification<T> specification, Pageable pageable) {
         return repository.findAll(specification, pageable);
+    }
+
+    /**
+     * Counts, sums and averages the entities matching the specification. Does not go through
+     * {@link #findAll(Specification, Pageable)}: a service that overrides it to restrict what can be read must
+     * override this method too.
+     */
+    @SuppressWarnings("unchecked")
+    public SummaryResponse summarize(Specification<T> specification, SummaryRequest request) {
+        if (summaryExecutor == null) {
+            throw new IllegalStateException("No SummaryExecutor available: check api-core.summary.enabled, or declare "
+                    + "one if the application has more than one EntityManagerFactory");
+        }
+        Class<?> entityType = ResolvableType.forClass(ClassUtils.getUserClass(this)).as(CrudService.class)
+                .resolveGeneric(0);
+        if (entityType == null) {
+            throw new IllegalStateException("Cannot resolve the entity type of " + ClassUtils.getUserClass(this));
+        }
+        return summaryExecutor.summarize((Class<T>) entityType, specification, request);
     }
 
     public T findById(ID id) {

@@ -32,6 +32,7 @@ public class ApiCoreStartupLogger {
                 \tAudit: {}
                 \tSecurity: {}
                 \tRSQL filters: {}
+                \tSummary: {}
                 \tError handler: {}
                 \tDefaults: {}""",
                 ApiCoreVersion.get(),
@@ -40,6 +41,7 @@ public class ApiCoreStartupLogger {
                 security.enabled() ? "jwt (roles claim: " + security.rolesClaim() + ", public paths: " + security.publicPaths() + ")"
                         : "open (no authentication)",
                 properties.rsql().enabled() ? "on (param: " + properties.rsql().paramName() + ")" : "off",
+                properties.summary().enabled() ? "on (max groups: " + properties.summary().maxGroups() + ")" : "off",
                 onOff(properties.web().enabled()),
                 onOff(properties.defaults().enabled()));
     }
