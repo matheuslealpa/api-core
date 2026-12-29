@@ -35,7 +35,7 @@ Available on [Maven Central](https://central.sonatype.com/artifact/io.github.mat
 
 ```xml
 <properties>
-    <api.core.version>1.0.1</api.core.version>
+    <api.core.version>1.1.0</api.core.version>
 </properties>
 
 <dependency>
