@@ -16,6 +16,7 @@ A Spring Boot starter for REST APIs. Just add the dependency and you get, alread
 | **JPA** | `BaseEntity` (UUID id, `@Version`, auditing), `BaseRepository` (CRUD + `Specification` + `findByIdOrThrow`), `PageResponse` |
 | **CRUD** | `CrudService` (transactional, with hooks for business rules) and `CrudController` (REST endpoints with pagination, RSQL filtering, validation, `ETag`/`If-Match` and optional `PATCH`) ready to extend |
 | **Filters** | Every `Specification<T>` controller parameter is populated from `?filter=` (RSQL) automatically, with a whitelist that is safe by default (also applied to `?sort=`) and 400 errors as `problem+json` |
+| **Summary** | `GET /summary` with counts by group, sums, averages, minimums and maximums over the filtered listing, opt-in with `@Summary` |
 | **Auditing** | `createdBy`/`updatedBy`/`createdAt`/`updatedAt` filled in with the user from the JWT |
 | **Security** | OAuth2 Resource Server (JWT), stateless, roles from a claim (Keycloak included), CORS, `@PreAuthorize`, 401/403 as `problem+json` |
 | **Observability** | Actuator (health/probes, info, metrics, prometheus), Micrometer + OpenTelemetry tracing (OTLP), `traceId` in logs and in the `X-Trace-Id` header, `@Observed` |
@@ -183,6 +184,7 @@ public class ProductController extends CrudController<Product, UUID, ProductRequ
 | `PUT /products/{id}` | 200 with the new `ETag`; 404; 412 if `If-Match` doesn't match the current version |
 | `PATCH /products/{id}` | 405, unless the subclass implements `applyPatch` (accepts `If-Match`) |
 | `DELETE /products/{id}` | 204, or 404 |
+| `GET /products/summary` | Only with `@Summary` on the controller; see [Summary](#summary) |
 
 The class-level `@RsqlFilter` is optional and defines which fields of the listing can be filtered and sorted; without it, the entity's simple fields apply. For per-endpoint access rules, override the method and annotate it with `@PreAuthorize`, or use an `AuthorizeRequestsCustomizer`. Extra endpoints go in the subclass as usual.
 
@@ -199,6 +201,52 @@ protected void applyPatch(Product product, Map<String, Object> patch) {
         }
         product.setPrice(price);
     }
+}
+```
+
+### Summary
+
+Totals for everything that matches the filter, not only the loaded page. Annotate the `CrudController` subclass with the fields clients may aggregate:
+
+```java
+@RestController
+@RequestMapping("/products")
+@RsqlFilter(allow = {"name", "price", "status"})
+@Summary(groupBy = "status", sum = "price", avg = "price")
+public class ProductController extends CrudController<Product, UUID, ProductRequest, ProductResponse> {
+```
+
+```
+GET /products/summary?filter=name=ilike="key"&groupBy=status&sum=price&avg=price
+```
+
+```json
+{
+  "total": 132,
+  "groups": { "status": { "ACTIVE": 90, "SUSPENDED": 42 } },
+  "sum": { "price": 15320.50 },
+  "avg": { "price": 116.06 }
+}
+```
+
+- `filter` works as in the list, with the same whitelist. `total` is always present and equals the list's `totalElements`.
+- `groupBy`, `sum`, `avg`, `min` and `max` are optional and repeatable (`sum=price&sum=cost` or `sum=price,cost`). Two `groupBy` fields give two independent groups, not their combinations.
+- Entities without a value are counted under the `"null"` key. When there are no values, `sum` is `0` and `avg`, `min` and `max` are `null`. Averages are not rounded.
+- Everything is computed by the database, so filters such as Hibernate's `@TenantId` still apply.
+- Only the entity's own simple fields are supported: numbers for `sum` and `avg`; numbers, dates and text for `min` and `max`.
+- A field that isn't allowed or doesn't support the operation gives 400 with the field in `property`. So does a `groupBy` with more than `api-core.summary.max-groups` values.
+
+Without `@Summary` the endpoint does not exist. With it, `/summary` takes precedence over `GET /{id}`, which only matters if an id can be the text `summary`. To add an access rule, override `summary` and annotate it with `@PreAuthorize`; no mapping is needed.
+
+> **Security.** `@RsqlFilter` does not allow fields here: grouping by a field returns all of its distinct values at once, so don't allow names, documents or other identifying fields. And if your service overrides `findAll(specification, pageable)` to restrict what a user can see, override `summarize` as well.
+
+In controllers that don't extend `CrudController`, use `SummaryExecutor`:
+
+```java
+@GetMapping("/stats")
+SummaryResponse stats(@RsqlFilter(allow = "status") Specification<Product> filter,
+        @Summary(sum = "price") SummaryRequest request) {
+    return summaryExecutor.summarize(Product.class, filter, request);
 }
 ```
 
@@ -248,6 +296,7 @@ springdoc isn't bundled. Just add it to your project and api-core adjusts the do
 ```
 
 - The `Specification<T>` parameter is removed from the documentation and replaced with `filter` (string), listing the filterable and sortable fields of that endpoint.
+- `SummaryRequest` shows up as `groupBy`, `sum`, `avg`, `min` and `max`, listing the fields allowed in each.
 - `Pageable` shows up as `page`, `size` and `sort`, without needing `@ParameterObject`.
 - With security enabled, the `bearer-jwt` scheme is registered and applied to every operation.
 
@@ -350,6 +399,8 @@ AuthorizeRequestsCustomizer adminRules() {
 | `api-core.rsql.enabled` | `true` | Enables RSQL filters on `Specification<T>` parameters |
 | `api-core.web.trace-id-header` | `X-Trace-Id` | Response header carrying the trace id; empty disables it |
 | `api-core.rsql.param-name` | `filter` | Default name of the RSQL expression parameter |
+| `api-core.summary.enabled` | `true` | Enables `@Summary` and `SummaryExecutor` |
+| `api-core.summary.max-groups` | `100` | Most values a `groupBy` field may have; above it, the response is 400 |
 | `api-core.openapi.enabled` | `true` | Adjustments to the springdoc documentation (only with springdoc on the classpath) |
 
 ### Applied defaults
@@ -406,6 +457,7 @@ api-core 1.0.0 started:
         Audit: on (system auditor: system)
         Security: jwt (roles claim: roles, public paths: [/actuator/health/**, /actuator/info, /error])
         RSQL filters: on (param: filter)
+        Summary: on (max groups: 100)
         Error handler: on
         Defaults: on
 ```

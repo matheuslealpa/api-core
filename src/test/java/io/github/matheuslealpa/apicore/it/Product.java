@@ -7,6 +7,8 @@ import io.github.matheuslealpa.apicore.jpa.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import lombok.AccessLevel;
 import lombok.Builder;
@@ -22,9 +24,16 @@ import lombok.experimental.SuperBuilder;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Product extends BaseEntity {
 
+    public enum Status {
+        ACTIVE, SUSPENDED
+    }
+
     private String name;
 
     private int price;
+
+    @Enumerated(EnumType.STRING)
+    private Status status;
 
     // Unique: duplicates are answered with 409 by the global handler.
     @Column(unique = true)

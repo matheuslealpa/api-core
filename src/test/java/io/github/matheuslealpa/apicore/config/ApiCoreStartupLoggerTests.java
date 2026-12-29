@@ -22,7 +22,8 @@ class ApiCoreStartupLoggerTests {
         assertThat(output).contains("api-core dev started:",
                 "\tCache: on (default spec: maximumSize=1000,expireAfterWrite=10m, caches: [])",
                 "\tSecurity: jwt (roles claim: roles",
-                "\tRSQL filters: on (param: filter)");
+                "\tRSQL filters: on (param: filter)",
+                "\tSummary: on (max groups: 100)");
     }
 
     @Test

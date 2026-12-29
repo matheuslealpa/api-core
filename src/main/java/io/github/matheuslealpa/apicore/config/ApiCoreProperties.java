@@ -19,6 +19,7 @@ public record ApiCoreProperties(
         @DefaultValue Security security,
         @DefaultValue Web web,
         @DefaultValue Rsql rsql,
+        @DefaultValue Summary summary,
         @DefaultValue OpenApi openapi) {
 
     /**
@@ -114,6 +115,22 @@ public record ApiCoreProperties(
     public record Rsql(
             @DefaultValue("true") boolean enabled,
             @DefaultValue("filter") String paramName) {
+    }
+
+    /**
+     * Counts, sums and averages over a filtered listing, exposed with {@code @Summary}.
+     *
+     * @param maxGroups most groups a {@code groupBy} field may return; above it, the response is 400
+     */
+    public record Summary(
+            @DefaultValue("true") boolean enabled,
+            @DefaultValue("100") int maxGroups) {
+
+        public Summary {
+            if (maxGroups < 1) {
+                throw new IllegalArgumentException("api-core.summary.max-groups must be at least 1");
+            }
+        }
     }
 
     /**
